@@ -181,3 +181,19 @@ def test_unauthenticated_requests_are_rejected(client) -> None:
         ).status_code
         == 401
     )
+
+
+def test_release_from_old_policy_cannot_be_approved_or_deployed(
+    org_a, project_a, monkeypatch
+) -> None:
+    _, ev = train_and_evaluate(org_a["member"], project_a, GOOD)
+    rel = (
+        org_a["member"]
+        .post(f"/projects/{project_a}/releases", json={"evaluation_id": ev["id"]})
+        .json()
+    )
+    monkeypatch.setattr(get_settings(), "policy_version", "2099-01-01.1")
+    r = org_a["approver"].post(
+        f"/releases/{rel['id']}/approvals", json={"environment": "staging"}
+    )
+    assert r.status_code == 409 and "policy" in r.json()["detail"]

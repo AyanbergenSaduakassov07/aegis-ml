@@ -17,11 +17,11 @@ from sqlalchemy.orm import Session
 from aegis import audit, ml
 from aegis.auth import Principal
 from aegis.config import get_settings
-from aegis.errors import Conflict
+from aegis.errors import Conflict, ProviderError
 from aegis.models import ENVIRONMENTS, Deployment, DeploymentRevision, Release
-from aegis.providers.base import DeploymentProvider, DeploymentSpec
+from aegis.providers.base import DeploymentProvider, DeploymentSpec, ObservedDeployment
 from aegis.providers.local_bento import LocalBentoProvider
-from aegis.services.common import get_owned, get_project
+from aegis.services.common import deny, get_owned, get_project
 from aegis.services.releases import verify_deployable
 
 
@@ -48,6 +48,7 @@ def _record_desired(
             Deployment.environment == environment,
         )
         .with_for_update()
+        .execution_options(populate_existing=True)
     )
     if dep is None:
         dep = Deployment(
@@ -63,8 +64,15 @@ def _record_desired(
     elif (
         dep.status == "pending" and datetime.now(UTC) - dep.updated_at < _stale_after()
     ):
-        session.rollback()
-        raise Conflict(f"a deployment to {environment} is already in progress")
+        raise deny(
+            session,
+            principal,
+            Conflict(f"a deployment to {environment} is already in progress"),
+            "deployment.desired",
+            "deployment",
+            dep.id,
+            environment=environment,
+        )
     dep.desired_release_id = release.id
     dep.status = "pending"
     dep.revision += 1
@@ -93,6 +101,17 @@ def _record_desired(
     return dep, dep.revision
 
 
+def _converged(
+    existing: Deployment | None, release: Release, provider: DeploymentProvider
+) -> bool:
+    return bool(
+        existing
+        and existing.observed_release_id == release.id
+        and existing.status == "ready"
+        and provider.observe(existing.provider_ref).ready
+    )
+
+
 def deploy_release(
     session: Session,
     principal: Principal,
@@ -118,11 +137,7 @@ def deploy_release(
                 Deployment.environment == environment,
             )
         )
-        if (
-            existing
-            and existing.observed_release_id == release.id
-            and existing.status == "ready"
-        ) and provider.observe(existing.provider_ref).ready:
+        if _converged(existing, release, provider):
             return existing  # duplicate request: already converged, no new revision
         previous_ref = dict(existing.provider_ref) if existing else None
         dep, revision = _record_desired(
@@ -135,10 +150,36 @@ def deploy_release(
             model_dir=model_dir,
             entrypoint=release.manifest["serving"]["entrypoint"],
         )
-        observed = provider.apply(spec, previous_ref)
+        try:
+            observed = provider.apply(spec, previous_ref)
+        except (
+            Exception
+        ) as e:  # any failure must not leave the deployment wedged in pending
+            failed = ObservedDeployment(False, None, {}, f"provider error: {e}"[:2000])
+            _record_observed(
+                session, principal, provider, dep.id, release, revision, failed
+            )
+            raise e if isinstance(e, ProviderError) else ProviderError(str(e)) from e
+    return _record_observed(
+        session, principal, provider, dep.id, release, revision, observed
+    )
 
+
+def _record_observed(
+    session: Session,
+    principal: Principal,
+    provider: DeploymentProvider,
+    deployment_id: uuid.UUID,
+    release: Release,
+    revision: int,
+    observed: ObservedDeployment,
+) -> Deployment:
+    """tx2: write the provider result only if our revision is still current (fencing)."""
     dep = session.scalar(
-        select(Deployment).where(Deployment.id == dep.id).with_for_update()
+        select(Deployment)
+        .where(Deployment.id == deployment_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
     rev = session.scalar(
         select(DeploymentRevision).where(
@@ -146,35 +187,35 @@ def deploy_release(
             DeploymentRevision.revision == revision,
         )
     )
-    rev.status = "ready" if observed.ready else "failed"
+    superseded = dep.revision != revision
+    rev.status = (
+        "superseded" if superseded else ("ready" if observed.ready else "failed")
+    )
     rev.message = observed.message
-    if dep.revision != revision:
-        # Fencing: a newer revision superseded us while we applied; don't overwrite its state.
-        rev.status = "superseded"
-        session.commit()
-        return dep
-    if observed.ready:
-        dep.observed_release_id = release.id
-        dep.endpoint_url = observed.endpoint_url
-        dep.provider_ref = observed.provider_ref
-        dep.status = "ready"
-    else:
+    if not superseded:
+        if observed.ready:
+            dep.observed_release_id = release.id
+            dep.endpoint_url = observed.endpoint_url
+            dep.provider_ref = observed.provider_ref
         dep.status = (
-            "failed"  # previous revision (if any) is still serving; observed unchanged
-        )
-    dep.message = observed.message
+            "ready" if observed.ready else "failed"
+        )  # on failure the old revision keeps serving
+        dep.message = observed.message
+    outcome = rev.status if superseded else ("success" if observed.ready else "failed")
     audit.record(
         session,
         principal,
         "deployment.apply",
         "deployment",
         dep.id,
-        "success" if observed.ready else "failed",
+        outcome,
         release_id=str(release.id),
         revision=revision,
         message=observed.message,
     )
     session.commit()
+    if superseded and observed.ready and observed.provider_ref != dep.provider_ref:
+        provider.delete(observed.provider_ref)  # our process lost the race; stop it
     return dep
 
 

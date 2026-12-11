@@ -20,6 +20,7 @@ Updated 2026-12-11.
 1. Web console (E), 2. durable worker + reconciler (C), 3. C-MAPSS / Volve / small LLM workloads (D), 4. independent review (F).
 
 ## Known limitations
+- Composite FKs missing on `deployments.observed_release_id`, `deployment_revisions`, `evaluations.baseline_release_id` (review F #6); migration 0003 after the ops merge.
 - Train/evaluate/deploy run synchronously in the API (Phase 2 worker).
 - Local provider tracks processes by pid; pid reuse after a crash could target a foreign process (`shortcut:` in `local_bento.py`).
 - A superseded deploy can leave its process running until the reconciler exists.

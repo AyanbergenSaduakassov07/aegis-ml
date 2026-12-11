@@ -23,12 +23,23 @@ from aegis.providers.base import DeploymentSpec, ObservedDeployment
 log = logging.getLogger(__name__)
 
 _READY_POLL_S = 0.5
+_ENV_ALLOWLIST = {
+    "PATH",
+    "HOME",
+    "LANG",
+    "LC_ALL",
+    "TMPDIR",
+    "VIRTUAL_ENV",
+    "PYTHONPATH",
+}
 
 
 def _bentoml_env() -> dict[str, str]:
     s = get_settings()
+    # Allowlist: model servers must not inherit AEGIS_DATABASE_URL or other secrets.
+    passthrough = {k: v for k, v in os.environ.items() if k in _ENV_ALLOWLIST}
     return {
-        **os.environ,
+        **passthrough,
         "BENTOML_HOME": str(s.bentoml_home),
         "BENTOML_DO_NOT_TRACK": "true",
     }
@@ -61,12 +72,13 @@ class LocalBentoProvider:
     name = "local-bentoml"
 
     def _import_model(self, spec: DeploymentSpec) -> str:
-        """Import into the BentoML store under a deterministic tag; skip if already present."""
+        """Import the just-verified bytes; a store copy from an earlier import is replaced, never trusted."""
         tag = f"{spec.name}:{spec.manifest_digest[7:23]}"
         code = (
             "import sys, bentoml, bentoml.mlflow as bm\n"
-            "try:\n    bentoml.models.get(sys.argv[1])\n"
-            "except bentoml.exceptions.NotFound:\n    bm.import_model(sys.argv[1], sys.argv[2])\n"
+            "try:\n    bentoml.models.delete(sys.argv[1])\n"
+            "except bentoml.exceptions.NotFound:\n    pass\n"
+            "bm.import_model(sys.argv[1], sys.argv[2])\n"
         )
         # Subprocess so BENTOML_HOME applies (BentoML reads it at import time).
         proc = subprocess.run(

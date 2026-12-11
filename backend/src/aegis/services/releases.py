@@ -161,6 +161,16 @@ def approve_release(
             release.id,
             environment=environment,
         )
+    if release.manifest["policy"]["version"] != get_settings().policy_version:
+        raise deny(
+            session,
+            principal,
+            Conflict("release predates the current policy; re-evaluate and re-release"),
+            "release.approve",
+            "release",
+            release.id,
+            environment=environment,
+        )
     if release.created_by == principal.user_id:
         raise deny(
             session,
@@ -244,6 +254,10 @@ def verify_deployable(
             Conflict("approval invalidated: policy changed since approval"),
             approved_under=approval.policy_version,
             current=current_policy,
+        )
+    if release.manifest["policy"]["version"] != current_policy:
+        raise fail(
+            Conflict("release predates the current policy; re-evaluate and re-release")
         )
     actual = directory_digest(model_dir)
     expected = release.manifest["model"]["artifact_digest"]

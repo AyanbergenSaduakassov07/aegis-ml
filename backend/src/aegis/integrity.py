@@ -31,7 +31,10 @@ def manifest_digest(manifest: dict[str, Any]) -> str:
 def directory_digest(root: Path) -> str:
     """Digest of every regular file's relative path and bytes, in sorted path order."""
     h = hashlib.sha256()
-    files = sorted(p for p in root.rglob("*") if p.is_file() and not p.is_symlink())
+    entries = list(root.rglob("*"))
+    if any(p.is_symlink() for p in entries):
+        raise ValueError(f"symlink under {root}; refusing to digest")  # fail closed
+    files = sorted(p for p in entries if p.is_file())
     if not files:
         raise ValueError(f"no files under {root}")
     for path in files:

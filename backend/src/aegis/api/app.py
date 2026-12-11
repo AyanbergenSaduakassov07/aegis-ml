@@ -2,7 +2,7 @@ import logging
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, FastAPI, Request
+from fastapi import APIRouter, Depends, FastAPI, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
@@ -133,7 +133,9 @@ def predict(
 
 
 @api.get("/audit-events", response_model=list[s.AuditEventOut])
-def list_audit(db: DB, p: CurrentPrincipal, limit: int = 100):
+def list_audit(
+    db: DB, p: CurrentPrincipal, limit: Annotated[int, Query(ge=1, le=500)] = 100
+):
     return audit_log.list_events(db, p, limit)
 
 
