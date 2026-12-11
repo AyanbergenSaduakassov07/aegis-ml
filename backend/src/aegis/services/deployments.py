@@ -80,6 +80,7 @@ def _record_desired(
     session.flush()
     session.add(
         DeploymentRevision(
+            project_id=release.project_id,
             deployment_id=dep.id,
             revision=dep.revision,
             release_id=release.id,

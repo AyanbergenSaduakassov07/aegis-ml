@@ -8,8 +8,12 @@ Updated 2026-12-11.
 
 - Workstream B: Azure Container Apps Terraform (`infra/terraform/`), `validate.sh` + 5 mocked `terraform test`s pass. Never planned/applied; est. ~$35/mo typical, ~$80 worst (`docs/runbooks/azure-dev.md`). Apply needs explicit user approval.
 
+- Review F: 2 HIGH + 4 MEDIUM fixed with regression tests (60fe7b2); composite tenant FKs completed in migration 0003 (0001's baseline FK had silently never been created).
+- Workstream C: Postgres operations queue — idempotent enqueue, SKIP LOCKED claims, fencing tokens, backoff→dead, worker with heartbeat + graceful SIGTERM, reconciler enqueue (`docs/architecture/durable-ops.md`). 31 tests total.
+
 ## In progress
-- E console, C durable ops (worktrees), F review.
+- E console (worktree).
+- Wire train/evaluate/deploy as worker handlers; timer for `enqueue_drifted`; `deployment.reconcile` handler. Handlers with external effects must check `job.lease_lost`/fencing token.
 
 ## Cloud prerequisites (before any Azure plan)
 - MLflow tracking URI configurable; MLflow as its own app on Postgres + blob artifacts via managed identity (env `AEGIS_ARTIFACT_BLOB_ENDPOINT/CONTAINER` already set by Terraform, not yet read).
@@ -20,7 +24,6 @@ Updated 2026-12-11.
 1. Web console (E), 2. durable worker + reconciler (C), 3. C-MAPSS / Volve / small LLM workloads (D), 4. independent review (F).
 
 ## Known limitations
-- Composite FKs missing on `deployments.observed_release_id`, `deployment_revisions`, `evaluations.baseline_release_id` (review F #6); migration 0003 after the ops merge.
 - Train/evaluate/deploy run synchronously in the API (Phase 2 worker).
 - Local provider tracks processes by pid; pid reuse after a crash could target a foreign process (`shortcut:` in `local_bento.py`).
 - A superseded deploy can leave its process running until the reconciler exists.

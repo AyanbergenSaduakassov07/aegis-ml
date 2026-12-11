@@ -123,6 +123,12 @@ class Evaluation(_ProjectScoped, Base):
             ["model_version_id", "project_id"],
             ["model_versions.id", "model_versions.project_id"],
         ),
+        ForeignKeyConstraint(
+            ["baseline_release_id", "project_id"],
+            ["releases.id", "releases.project_id"],
+            use_alter=True,
+            name="fk_eval_baseline_release",
+        ),
         UniqueConstraint("id", "project_id"),
     )
     id: Mapped[uuid.UUID] = _pk()
@@ -132,9 +138,7 @@ class Evaluation(_ProjectScoped, Base):
     gates: Mapped[dict[str, Any]]  # {"gate_name": {"passed": bool, "detail": str}}
     passed: Mapped[bool]
     policy_version: Mapped[str] = mapped_column(String(64))
-    baseline_release_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("releases.id", use_alter=True, name="fk_eval_baseline_release")
-    )
+    baseline_release_id: Mapped[uuid.UUID | None]
     created_at: Mapped[datetime] = _created()
 
 
@@ -193,16 +197,20 @@ class Deployment(_ProjectScoped, Base):
         ForeignKeyConstraint(
             ["desired_release_id", "project_id"], ["releases.id", "releases.project_id"]
         ),
+        ForeignKeyConstraint(
+            ["observed_release_id", "project_id"],
+            ["releases.id", "releases.project_id"],
+            name="fk_deployment_observed_release",
+        ),
         UniqueConstraint("project_id", "environment"),
+        UniqueConstraint("id", "project_id", name="uq_deployments_id_project"),
         _env_check("ck_deployments_env"),
     )
     id: Mapped[uuid.UUID] = _pk()
     environment: Mapped[str] = mapped_column(String(32))
     provider: Mapped[str] = mapped_column(String(32))
     desired_release_id: Mapped[uuid.UUID]
-    observed_release_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("releases.id")
-    )
+    observed_release_id: Mapped[uuid.UUID | None]
     status: Mapped[str] = mapped_column(String(32))  # pending | ready | failed
     endpoint_url: Mapped[str | None] = mapped_column(String(500))
     provider_ref: Mapped[dict[str, Any]] = mapped_column(default=dict)
@@ -215,13 +223,24 @@ class Deployment(_ProjectScoped, Base):
 
 class DeploymentRevision(Base):
     __tablename__ = "deployment_revisions"
-    __table_args__ = (UniqueConstraint("deployment_id", "revision"),)
-    id: Mapped[uuid.UUID] = _pk()
-    deployment_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("deployments.id"), index=True
+    __table_args__ = (
+        UniqueConstraint("deployment_id", "revision"),
+        ForeignKeyConstraint(
+            ["deployment_id", "project_id"],
+            ["deployments.id", "deployments.project_id"],
+            name="fk_revision_deployment",
+        ),
+        ForeignKeyConstraint(
+            ["release_id", "project_id"],
+            ["releases.id", "releases.project_id"],
+            name="fk_revision_release",
+        ),
     )
+    id: Mapped[uuid.UUID] = _pk()
+    project_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    deployment_id: Mapped[uuid.UUID] = mapped_column(index=True)
     revision: Mapped[int]
-    release_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("releases.id"))
+    release_id: Mapped[uuid.UUID]
     status: Mapped[str] = mapped_column(String(32))
     message: Mapped[str | None] = mapped_column(String(2000))
     created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
