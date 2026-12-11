@@ -133,7 +133,7 @@ class Evaluation(_ProjectScoped, Base):
     passed: Mapped[bool]
     policy_version: Mapped[str] = mapped_column(String(64))
     baseline_release_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("releases.id")
+        ForeignKey("releases.id", use_alter=True, name="fk_eval_baseline_release")
     )
     created_at: Mapped[datetime] = _created()
 

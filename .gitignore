@@ -14,3 +14,4 @@ dist/
 playwright-report/
 test-results/
 .playwright-mcp/
+.claude/worktrees/
