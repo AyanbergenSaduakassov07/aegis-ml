@@ -1,0 +1,4 @@
+*.tfvars
+!*.tfvars.example
+# Module lock files are throwaway (validate only); the env lock file is committed.
+modules/*/.terraform.lock.hcl

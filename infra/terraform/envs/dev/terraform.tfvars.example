@@ -1,0 +1,50 @@
+# Copy to terraform.tfvars (gitignored values: subscription id, email). Never commit real ids.
+subscription_id = "00000000-0000-0000-0000-000000000000"
+location        = "westeurope"
+environment     = "dev"
+
+tags = {
+  project       = "aegis-ml"
+  owner         = "you@example.com"
+  cost-center   = "personal-demo"
+  expires-on    = "2027-01-31"
+}
+
+budget_amount                  = 50
+budget_alert_threshold_percent = 80
+budget_alert_email             = "you@example.com"
+
+# Phase 1: false (infra only). Push images to ACR, then set true and apply again.
+deploy_apps = false
+
+apps = {
+  api = {
+    image          = "aegis-api:0.1.0"
+    cpu            = 0.5
+    memory         = "1Gi"
+    min_replicas   = 0 # scale to zero; first request pays a cold start
+    max_replicas   = 2
+    port           = 8000
+    external       = true
+    needs_database = true
+  }
+  worker = {
+    image          = "aegis-worker:0.1.0"
+    cpu            = 0.25
+    memory         = "0.5Gi"
+    min_replicas   = 1 # polls Postgres; no scale trigger yet, so it cannot sit at zero
+    max_replicas   = 1
+    needs_database = true
+  }
+  # One BentoML service per deployed model; internal ingress only (the API is the gateway).
+  model-cmapss = {
+    image          = "aegis-model-cmapss:0.1.0"
+    cpu            = 0.5
+    memory         = "1Gi"
+    min_replicas   = 0
+    max_replicas   = 1
+    port           = 3000
+    liveness_path  = "/livez"
+    readiness_path = "/readyz"
+  }
+}
