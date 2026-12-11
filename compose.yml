@@ -1,0 +1,17 @@
+# Profile 2 (Docker Compose local MVP). Phase 1 only needs Postgres; Redis arrives in Phase 2.
+services:
+  postgres:
+    image: postgres:17.6-alpine
+    environment:
+      POSTGRES_USER: aegis
+      POSTGRES_PASSWORD: aegis-dev-only
+      POSTGRES_DB: aegis
+    ports: ["127.0.0.1:55432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aegis"]
+      interval: 2s
+      retries: 20
+    mem_limit: 512m
+volumes:
+  pgdata:

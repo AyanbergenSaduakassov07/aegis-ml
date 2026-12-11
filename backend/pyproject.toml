@@ -1,0 +1,37 @@
+[project]
+name = "aegis"
+version = "0.1.0"
+description = "AEGIS ML control plane"
+readme = "README.md"
+authors = [
+    { email = "ayansaduakassov@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.20.1",
+    "bentoml==1.4.40",
+    "fastapi[standard]>=0.167.0",
+    "httpx>=0.29.0",
+    "mlflow==3.18.1",
+    "psycopg[binary]>=3.3.10",
+    "pydantic-settings>=2.16.4",
+    "scikit-learn>=1.10.0",
+    "sqlalchemy>=2",
+]
+
+[build-system]
+requires = ["uv_build>=0.11.24,<0.12.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "hypothesis>=6.173.0",
+    "pytest>=9.2.0",
+]
+
+[project.scripts]
+aegis = "aegis.cli:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: starts real BentoML processes"]
