@@ -1,0 +1,29 @@
+AEGIS ML
+Copyright 2026 Ayanbergen Saduakassov
+
+This product depends on the following third-party software, used unmodified as
+pinned dependencies. Their licenses and notices apply to those components.
+
+Python (backend/uv.lock is authoritative)
+  mlflow            3.18.1   Apache-2.0
+  bentoml           1.4.40   Apache-2.0
+  fastapi           0.167.0  MIT
+  sqlalchemy        2.1.10   MIT
+  alembic           1.20.1   MIT
+  psycopg           3.3.10   LGPL-3.0 (dynamically linked, unmodified)
+  scikit-learn      1.10.0   BSD-3-Clause
+  skops             0.16.0   MIT
+  numpy             2.5.5    BSD-3-Clause
+  pydantic-settings 2.16.4   MIT
+  httpx             0.29.0   BSD-3-Clause
+  hypothesis        6.173.0  MPL-2.0 (test only)
+
+Containers
+  postgres:17.6-alpine       PostgreSQL License
+
+Design references (ideas reimplemented, no code copied)
+  full-stack-fastapi-template (MIT), dstack (MPL-2.0), Argo Rollouts (Apache-2.0),
+  KServe Open Inference Protocol (Apache-2.0), ZenML (Apache-2.0)
+
+Datasets
+  scikit-learn breast_cancer (UCI Wisconsin Diagnostic Breast Cancer, CC BY 4.0)

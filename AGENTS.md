@@ -32,3 +32,8 @@ Never edit another area's files. Propose changes to a contract in `docs/adr/` an
 
 ## Status
 Read only the section you need in `PROJECT_STATUS.md` (grep `^## `).
+
+## Decisions agents must respect (2026-12-11)
+- Do not import LiteLLM into any process holding secrets (ADR 0001).
+- BentoML stays behind `DeploymentProvider`; do not call it outside `providers/` and `serving/`.
+- Aegis computes its own sha256 digests; never trust MLflow dataset digests.
