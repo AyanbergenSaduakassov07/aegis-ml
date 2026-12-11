@@ -11,8 +11,9 @@ Updated 2026-12-11.
 - Review F: 2 HIGH + 4 MEDIUM fixed with regression tests (60fe7b2); composite tenant FKs completed in migration 0003 (0001's baseline FK had silently never been created).
 - Workstream C: Postgres operations queue — idempotent enqueue, SKIP LOCKED claims, fencing tokens, backoff→dead, worker with heartbeat + graceful SIGTERM, reconciler enqueue (`docs/architecture/durable-ops.md`). 31 tests total.
 
+- Workstream E: operator console (`frontend/`, React 18 + TanStack Query + Tailwind 4, typed OpenAPI client); 6 Playwright tests drive the full lifecycle against the real API (`docs/runbooks/frontend.md`).
+
 ## In progress
-- E console (worktree).
 - Wire train/evaluate/deploy as worker handlers; timer for `enqueue_drifted`; `deployment.reconcile` handler. Handlers with external effects must check `job.lease_lost`/fencing token.
 
 ## Cloud prerequisites (before any Azure plan)
@@ -21,9 +22,10 @@ Updated 2026-12-11.
 - Dedicated Postgres role + per-app identities; remote Terraform state.
 
 ## Next
-1. Web console (E), 2. durable worker + reconciler (C), 3. C-MAPSS / Volve / small LLM workloads (D), 4. independent review (F).
+Full plan to v1.0 with one prompt per step: `docs/roadmap/ROADMAP.md` (prompts in `docs/roadmap/prompts/phase-N.md`, grep `^### P<id>`). Next up: P1.1 follow-ups, P1.2, then P2.1.
 
 ## Known limitations
+- Member 403 on project create is not audited (`require_role` instead of `deny()`); audit outcome filter is client-side; console e2e teardown pkills BentoML (no delete API). All in P1.1.
 - Train/evaluate/deploy run synchronously in the API (Phase 2 worker).
 - Local provider tracks processes by pid; pid reuse after a crash could target a foreign process (`shortcut:` in `local_bento.py`).
 - A superseded deploy can leave its process running until the reconciler exists.

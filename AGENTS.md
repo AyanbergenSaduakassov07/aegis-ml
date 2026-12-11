@@ -30,6 +30,9 @@ Never edit another area's files. Propose changes to a contract in `docs/adr/` an
 - Backend: `cd backend && uv run pytest` (fast) / `uv run pytest -m slow` (starts BentoML)
 - Lint: `cd backend && uv run --with ruff ruff check src tests`
 
+## Roadmap
+Work comes from `docs/roadmap/` (overview in `ROADMAP.md`; one prompt per step in `prompts/phase-N.md`, conventions in `prompts/README.md`). Read only the prompt you run.
+
 ## Status
 Read only the section you need in `PROJECT_STATUS.md` (grep `^## `).
 
